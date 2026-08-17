@@ -15,7 +15,8 @@ docs/IMPLEMENTATION_SPEC.md é a fonte de verdade funcional e arquitetural. Se h
 
 ## Stack fechada
 
-- Backend na raiz, com Java 17, Spring Boot 4.1.0 e Maven Wrapper.
+- Monorepo organizado em backend/, frontend/ e db/; frontend/ e db/ serão criados nas fases próprias.
+- Backend em backend/, com Java 17, Spring Boot 4.1.0 e Maven Wrapper.
 - Banco Oracle Database Free.
 - Schema criado e evoluído exclusivamente pelo Flyway.
 - Hibernate configurado com ddl-auto: validate.
@@ -66,7 +67,7 @@ O esqueleto inicial usa br.com.desafio.multitenantapi. A realocação para o pac
 
 ## Persistência e Oracle
 
-- Migrations ficam em src/main/resources/db/migration.
+- Migrations ficam em backend/src/main/resources/db/migration e continuam sendo a fonte única do schema.
 - V1__create_schema.sql cria tabelas, chaves, constraints, checks, índices, auditoria e versões.
 - V2__seed_demo_data.sql cria os tenants, usuários e dados demonstrativos definidos na especificação.
 - Usar apenas sintaxe compatível com Oracle.
@@ -102,16 +103,19 @@ Comandos de validação no Windows:
 
 ~~~powershell
 java -version
+Push-Location backend
 .\mvnw.cmd test
 .\mvnw.cmd verify -Pintegration
+Pop-Location
 docker compose config --quiet
 docker compose up --build
 docker compose ps
-cd frontend
+Push-Location frontend
 npm ci
 npm run lint
 npm run test:unit
 npm run build
+Pop-Location
 ~~~
 
 Use somente os comandos aplicáveis à fase. Confirme Java 17 antes de executar Maven; o ambiente observado na criação deste arquivo estava apontando para Java 8.

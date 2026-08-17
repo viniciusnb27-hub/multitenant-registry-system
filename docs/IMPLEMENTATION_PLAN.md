@@ -4,9 +4,11 @@
 
 Este documento transforma docs/IMPLEMENTATION_SPEC.md em fases executáveis. Ele não autoriza reduzir ou substituir requisitos da especificação. Cada fase deve preservar os invariantes de segurança e terminar com validação proporcional ao risco.
 
+Convenção de caminhos atual: o projeto é um monorepo com o backend em backend/. Salvo quando houver o prefixo explícito da raiz, caminhos de backend como pom.xml, src/, .mvn/ e Dockerfile são relativos a backend/. compose.yaml, AGENTS.md e docs/ permanecem na raiz; frontend/ e db/ serão criados em suas fases próprias.
+
 Status desta fase: somente análise e documentação. Nenhum código de produção, migration, frontend ou arquivo Docker foi criado ou alterado.
 
-## 2. Baseline inspecionado em 17/08/2026
+## 2. Baseline inspecionado em 17/08/2026, antes da reorganização em monorepo
 
 ### 2.1 Estrutura existente
 
@@ -131,8 +133,10 @@ Validação:
 
 ~~~powershell
 java -version
+Push-Location backend
 .\mvnw.cmd dependency:tree
 .\mvnw.cmd test
+Pop-Location
 ~~~
 
 ### Fase 2 — schema Oracle, seed e domínio persistente
@@ -174,7 +178,9 @@ Critérios de aceitação:
 Validação:
 
 ~~~powershell
+Push-Location backend
 .\mvnw.cmd verify -Pintegration
+Pop-Location
 docker compose config --quiet
 ~~~
 
@@ -227,8 +233,10 @@ Critérios de aceitação:
 Validação:
 
 ~~~powershell
+Push-Location backend
 .\mvnw.cmd test
 .\mvnw.cmd verify -Pintegration
+Pop-Location
 ~~~
 
 ### Fase 4 — API global de Pessoas
@@ -386,8 +394,8 @@ Objetivo: permitir execução integral com um único comando.
 
 Arquivos previstos:
 
-- Dockerfile.
-- .dockerignore.
+- backend/Dockerfile.
+- backend/.dockerignore.
 - frontend/Dockerfile.
 - frontend/nginx.conf.
 - compose.yaml.
@@ -508,7 +516,9 @@ Regras de teste:
 
 ~~~powershell
 java -version
+Push-Location backend
 .\mvnw.cmd --version
+Pop-Location
 node --version
 npm --version
 docker version
@@ -520,8 +530,10 @@ docker compose ps
 ### Backend
 
 ~~~powershell
+Push-Location backend
 .\mvnw.cmd test
 .\mvnw.cmd verify -Pintegration
+Pop-Location
 ~~~
 
 ### Frontend

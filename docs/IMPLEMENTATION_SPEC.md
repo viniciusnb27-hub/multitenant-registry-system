@@ -2,7 +2,7 @@
 
 ## 1. Objetivo e contexto
 
-Construir uma aplicação full stack que demonstre autenticação, autorização e isolamento lógico entre tenants em um banco Oracle compartilhado. O backend Maven permanece na raiz do projeto e o frontend será criado em frontend/.
+Construir uma aplicação full stack que demonstre autenticação, autorização e isolamento lógico entre tenants em um banco Oracle compartilhado. O repositório é organizado como monorepo: o backend Maven fica em backend/, o frontend será criado em frontend/ e a infraestrutura específica de banco ficará em db/ quando essa fase for iniciada.
 
 Condições fixas:
 
@@ -33,7 +33,7 @@ Condições fixas:
 | Erros | ProblemDetail, application/problem+json e erros de campo |
 | Testes | JUnit, Mockito, Spring MVC e Testcontainers com Oracle Free |
 | Entrega | Oracle, backend e frontend iniciados por docker compose up --build |
-| Estrutura | Backend na raiz atual e frontend em frontend/ |
+| Estrutura | Monorepo com backend em backend/, frontend em frontend/ e infraestrutura de banco em db/ |
 
 ## 3. Invariantes
 
@@ -243,7 +243,7 @@ Regras:
 Criar:
 
 ~~~text
-src/main/resources/db/migration/
+backend/src/main/resources/db/migration/
 ├── V1__create_schema.sql
 └── V2__seed_demo_data.sql
 ~~~
@@ -688,8 +688,10 @@ Cenários obrigatórios:
 Comandos:
 
 ~~~powershell
+Push-Location backend
 .\mvnw.cmd test
 .\mvnw.cmd verify -Pintegration
+Pop-Location
 ~~~
 
 Testes unitários não dependem do Oracle do Compose. Integrações iniciam seu próprio container.
@@ -805,7 +807,7 @@ npm run build
 
 ### 15.1 Backend
 
-Criar Dockerfile multi-stage:
+Criar backend/Dockerfile multi-stage:
 
 - Stage de build Maven.
 - Runtime Java 17.
