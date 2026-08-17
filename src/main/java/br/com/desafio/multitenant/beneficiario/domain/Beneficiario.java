@@ -31,7 +31,7 @@ public class Beneficiario extends AuditableEntity {
     @JoinColumn(name = "pessoa_id", nullable = false)
     private Pessoa pessoa;
 
-    @Column(name = "tenant_id", nullable = false, length = 64)
+    @Column(name = "tenant_id", nullable = false, length = 64, updatable = false)
     private String tenantId;
 
     @Column(name = "matricula", nullable = false, length = 64)
