@@ -62,6 +62,9 @@ public class AuthenticationService {
         }
 
         AuthenticatedUser authenticatedUser = toAuthenticatedUserAtLogin(user);
+        if (authenticatedUser.roles().isEmpty()) {
+            throw new InvalidCredentialsException();
+        }
         String accessToken = jwtTokenService.issue(authenticatedUser);
         return new AuthenticationResult(
                 accessToken,

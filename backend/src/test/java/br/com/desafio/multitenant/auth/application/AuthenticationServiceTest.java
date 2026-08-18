@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -198,6 +199,23 @@ class AuthenticationServiceTest {
 
         assertGenericInvalidCredentials(() ->
                 authenticationService.authenticate("sem-hash", "Senha@123"));
+    }
+
+    @Test
+    void rejectsActiveUserWithoutRolesBeforeIssuingJwt() {
+        AppUser userWithoutRoles = user(
+                5L,
+                "Usuário sem perfil",
+                "sem-role",
+                "Senha@123",
+                Set.of());
+        when(appUserRepository.findByUsernameIgnoreCaseAndAtivoTrue("sem-role"))
+                .thenReturn(Optional.of(userWithoutRoles));
+
+        assertGenericInvalidCredentials(() ->
+                authenticationService.authenticate("sem-role", "Senha@123"));
+
+        verify(jwtTokenService, never()).issue(any(AuthenticatedUser.class));
     }
 
     @Test

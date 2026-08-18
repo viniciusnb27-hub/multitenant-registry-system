@@ -212,6 +212,11 @@ public class PessoaService {
             fieldErrors.put("size", "Tamanho da página deve estar entre 1 e 100");
         }
 
+        String nome = normalizeOptional(criteria.nome());
+        if (nome != null && nome.length() > 150) {
+            fieldErrors.put("nome", "Filtro de nome deve possuir no máximo 150 caracteres");
+        }
+
         String cpf = null;
         try {
             cpf = Cpf.normalizeSearchTerm(criteria.cpf());
@@ -224,7 +229,6 @@ public class PessoaService {
             throw new InvalidPessoaDataException(fieldErrors);
         }
 
-        String nome = normalizeOptional(criteria.nome());
         Pageable pageable = PageRequest.of(criteria.page(), criteria.size(), sort);
         return new ValidatedSearch(nome, cpf, pageable);
     }

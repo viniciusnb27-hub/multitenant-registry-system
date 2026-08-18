@@ -4,6 +4,7 @@ import br.com.desafio.multitenant.beneficiario.application.BeneficiarioSearchCri
 import br.com.desafio.multitenant.beneficiario.application.BeneficiarioService;
 import br.com.desafio.multitenant.beneficiario.domain.StatusBeneficiario;
 import br.com.desafio.multitenant.shared.config.OpenApiConfiguration;
+import br.com.desafio.multitenant.shared.error.ApiProblemDetail;
 import br.com.desafio.multitenant.shared.pagination.PageResponse;
 import br.com.desafio.multitenant.tenant.infrastructure.TenantContextFilter;
 import io.swagger.v3.oas.annotations.Operation;
@@ -49,40 +50,40 @@ import java.net.URI;
 public class BeneficiarioController {
 
     private static final String VALIDATION_EXAMPLE = """
-            {"type":"urn:problem:validation-error","title":"Dados inválidos","status":400,"code":"VALIDATION_ERROR","fieldErrors":{"matricula":"Matrícula é obrigatória"}}
+            {"type":"urn:problem:validation-error","title":"Dados inválidos","status":400,"detail":"A requisição contém campos inválidos.","instance":"/api/v1/beneficiarios","code":"VALIDATION_ERROR","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123","fieldErrors":{"matricula":"Matrícula é obrigatória"}}
             """;
     private static final String INVALID_JSON_EXAMPLE = """
-            {"type":"urn:problem:invalid-json","title":"JSON inválido","status":400,"code":"INVALID_JSON"}
+            {"type":"urn:problem:invalid-json","title":"JSON inválido","status":400,"detail":"O corpo da requisição contém JSON inválido.","instance":"/api/v1/beneficiarios","code":"INVALID_JSON","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
             """;
     private static final String TENANT_REQUIRED_EXAMPLE = """
-            {"type":"urn:problem:tenant-required","title":"Tenant obrigatório","status":400,"code":"TENANT_REQUIRED"}
+            {"type":"urn:problem:tenant-required","title":"Tenant obrigatório","status":400,"detail":"O header X-Tenant-ID é obrigatório.","instance":"/api/v1/beneficiarios","code":"TENANT_REQUIRED","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
             """;
     private static final String INVALID_TENANT_EXAMPLE = """
-            {"type":"urn:problem:invalid-tenant","title":"Tenant inválido","status":400,"code":"INVALID_TENANT"}
+            {"type":"urn:problem:invalid-tenant","title":"Tenant inválido","status":400,"detail":"O header X-Tenant-ID deve conter um único identificador válido.","instance":"/api/v1/beneficiarios","code":"INVALID_TENANT","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
             """;
     private static final String UNAUTHORIZED_EXAMPLE = """
-            {"type":"urn:problem:authentication-required","title":"Autenticação necessária","status":401,"code":"AUTHENTICATION_REQUIRED"}
+            {"type":"urn:problem:authentication-required","title":"Autenticação necessária","status":401,"detail":"É necessário informar um token válido.","instance":"/api/v1/beneficiarios","code":"AUTHENTICATION_REQUIRED","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
             """;
     private static final String ACCESS_DENIED_EXAMPLE = """
-            {"type":"urn:problem:access-denied","title":"Acesso negado","status":403,"code":"ACCESS_DENIED"}
+            {"type":"urn:problem:access-denied","title":"Acesso negado","status":403,"detail":"O usuário autenticado não possui permissão para esta operação.","instance":"/api/v1/beneficiarios","code":"ACCESS_DENIED","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
             """;
     private static final String TENANT_ACCESS_DENIED_EXAMPLE = """
-            {"type":"urn:problem:tenant-access-denied","title":"Acesso ao tenant negado","status":403,"code":"TENANT_ACCESS_DENIED"}
+            {"type":"urn:problem:tenant-access-denied","title":"Acesso ao tenant negado","status":403,"detail":"O usuário não possui acesso ao tenant selecionado.","instance":"/api/v1/beneficiarios","code":"TENANT_ACCESS_DENIED","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
             """;
     private static final String PERSON_NOT_FOUND_EXAMPLE = """
-            {"type":"urn:problem:person-not-found","title":"Pessoa não encontrada","status":404,"code":"PERSON_NOT_FOUND"}
+            {"type":"urn:problem:person-not-found","title":"Pessoa não encontrada","status":404,"detail":"A Pessoa informada não foi encontrada.","instance":"/api/v1/beneficiarios","code":"PERSON_NOT_FOUND","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
             """;
     private static final String BENEFICIARY_NOT_FOUND_EXAMPLE = """
-            {"type":"urn:problem:beneficiary-not-found","title":"Beneficiário não encontrado","status":404,"code":"BENEFICIARY_NOT_FOUND"}
+            {"type":"urn:problem:beneficiary-not-found","title":"Beneficiário não encontrado","status":404,"detail":"O Beneficiário informado não foi encontrado.","instance":"/api/v1/beneficiarios/10","code":"BENEFICIARY_NOT_FOUND","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
             """;
     private static final String MATRICULA_CONFLICT_EXAMPLE = """
-            {"type":"urn:problem:matricula-already-exists","title":"Matrícula já cadastrada","status":409,"code":"MATRICULA_ALREADY_EXISTS"}
+            {"type":"urn:problem:matricula-already-exists","title":"Matrícula já cadastrada","status":409,"detail":"Já existe um Beneficiário com esta matrícula no tenant selecionado.","instance":"/api/v1/beneficiarios","code":"MATRICULA_ALREADY_EXISTS","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
             """;
     private static final String STALE_RESOURCE_EXAMPLE = """
-            {"type":"urn:problem:stale-resource","title":"Recurso desatualizado","status":409,"code":"STALE_RESOURCE"}
+            {"type":"urn:problem:stale-resource","title":"Recurso desatualizado","status":409,"detail":"O recurso foi alterado por outra operação. Recarregue os dados e tente novamente.","instance":"/api/v1/beneficiarios/10","code":"STALE_RESOURCE","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
             """;
     private static final String INTERNAL_ERROR_EXAMPLE = """
-            {"type":"urn:problem:internal-error","title":"Erro interno","status":500,"code":"INTERNAL_ERROR"}
+            {"type":"urn:problem:internal-error","title":"Erro interno","status":500,"detail":"Ocorreu um erro inesperado. Tente novamente mais tarde.","instance":"/api/v1/beneficiarios","code":"INTERNAL_ERROR","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
             """;
 
     private final BeneficiarioService beneficiarioService;
@@ -114,6 +115,7 @@ public class BeneficiarioController {
                     description = "Payload ou tenant inválido",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = {
                                     @ExampleObject(name = "validacao", value = VALIDATION_EXAMPLE),
                                     @ExampleObject(name = "jsonInvalido", value = INVALID_JSON_EXAMPLE),
@@ -125,12 +127,14 @@ public class BeneficiarioController {
                     description = "Autenticação necessária",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = UNAUTHORIZED_EXAMPLE))),
             @ApiResponse(
                     responseCode = "403",
                     description = "Role ou tenant não autorizado",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = {
                                     @ExampleObject(name = "roleInsuficiente", value = ACCESS_DENIED_EXAMPLE),
                                     @ExampleObject(name = "tenantNegado", value = TENANT_ACCESS_DENIED_EXAMPLE)
@@ -140,18 +144,21 @@ public class BeneficiarioController {
                     description = "Pessoa global inexistente",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = PERSON_NOT_FOUND_EXAMPLE))),
             @ApiResponse(
                     responseCode = "409",
                     description = "Matrícula já cadastrada no tenant",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = MATRICULA_CONFLICT_EXAMPLE))),
             @ApiResponse(
                     responseCode = "500",
                     description = "Erro interno sem exposição de detalhes",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = INTERNAL_ERROR_EXAMPLE)))
     })
     public ResponseEntity<BeneficiarioResponse> create(
@@ -182,6 +189,7 @@ public class BeneficiarioController {
                     description = "Filtros, paginação ou tenant inválidos",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = {
                                     @ExampleObject(name = "validacao", value = VALIDATION_EXAMPLE),
                                     @ExampleObject(name = "tenantObrigatorio", value = TENANT_REQUIRED_EXAMPLE),
@@ -192,12 +200,14 @@ public class BeneficiarioController {
                     description = "Autenticação necessária",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = UNAUTHORIZED_EXAMPLE))),
             @ApiResponse(
                     responseCode = "403",
                     description = "Role ou tenant não autorizado",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = {
                                     @ExampleObject(name = "roleInsuficiente", value = ACCESS_DENIED_EXAMPLE),
                                     @ExampleObject(name = "tenantNegado", value = TENANT_ACCESS_DENIED_EXAMPLE)
@@ -207,6 +217,7 @@ public class BeneficiarioController {
                     description = "Erro interno",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = INTERNAL_ERROR_EXAMPLE)))
     })
     public PageResponse<BeneficiarioResponse> findAll(
@@ -267,6 +278,7 @@ public class BeneficiarioController {
                     description = "ID ou tenant inválido",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = {
                                     @ExampleObject(name = "validacao", value = VALIDATION_EXAMPLE),
                                     @ExampleObject(name = "tenantObrigatorio", value = TENANT_REQUIRED_EXAMPLE),
@@ -277,12 +289,14 @@ public class BeneficiarioController {
                     description = "Autenticação necessária",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = UNAUTHORIZED_EXAMPLE))),
             @ApiResponse(
                     responseCode = "403",
                     description = "Role ou tenant não autorizado",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = {
                                     @ExampleObject(name = "roleInsuficiente", value = ACCESS_DENIED_EXAMPLE),
                                     @ExampleObject(name = "tenantNegado", value = TENANT_ACCESS_DENIED_EXAMPLE)
@@ -292,12 +306,14 @@ public class BeneficiarioController {
                     description = "Beneficiário inexistente ou pertencente a outro tenant",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = BENEFICIARY_NOT_FOUND_EXAMPLE))),
             @ApiResponse(
                     responseCode = "500",
                     description = "Erro interno",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = INTERNAL_ERROR_EXAMPLE)))
     })
     public BeneficiarioResponse findById(
@@ -326,6 +342,7 @@ public class BeneficiarioController {
                     description = "Payload, ID ou tenant inválido",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = {
                                     @ExampleObject(name = "validacao", value = VALIDATION_EXAMPLE),
                                     @ExampleObject(name = "jsonInvalido", value = INVALID_JSON_EXAMPLE),
@@ -337,12 +354,14 @@ public class BeneficiarioController {
                     description = "Autenticação necessária",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = UNAUTHORIZED_EXAMPLE))),
             @ApiResponse(
                     responseCode = "403",
                     description = "Role ou tenant não autorizado",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = {
                                     @ExampleObject(name = "roleInsuficiente", value = ACCESS_DENIED_EXAMPLE),
                                     @ExampleObject(name = "tenantNegado", value = TENANT_ACCESS_DENIED_EXAMPLE)
@@ -352,6 +371,7 @@ public class BeneficiarioController {
                     description = "Beneficiário fora do tenant ou Pessoa inexistente",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = {
                                     @ExampleObject(name = "beneficiario", value = BENEFICIARY_NOT_FOUND_EXAMPLE),
                                     @ExampleObject(name = "pessoa", value = PERSON_NOT_FOUND_EXAMPLE)
@@ -361,6 +381,7 @@ public class BeneficiarioController {
                     description = "Matrícula duplicada ou versão desatualizada",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = {
                                     @ExampleObject(name = "matriculaDuplicada", value = MATRICULA_CONFLICT_EXAMPLE),
                                     @ExampleObject(name = "versaoDesatualizada", value = STALE_RESOURCE_EXAMPLE)
@@ -370,6 +391,7 @@ public class BeneficiarioController {
                     description = "Erro interno",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = INTERNAL_ERROR_EXAMPLE)))
     })
     public BeneficiarioResponse update(
@@ -398,6 +420,7 @@ public class BeneficiarioController {
                     description = "ID ou tenant inválido",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = {
                                     @ExampleObject(name = "validacao", value = VALIDATION_EXAMPLE),
                                     @ExampleObject(name = "tenantObrigatorio", value = TENANT_REQUIRED_EXAMPLE),
@@ -408,12 +431,14 @@ public class BeneficiarioController {
                     description = "Autenticação necessária",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = UNAUTHORIZED_EXAMPLE))),
             @ApiResponse(
                     responseCode = "403",
                     description = "Role ou tenant não autorizado",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = {
                                     @ExampleObject(name = "roleInsuficiente", value = ACCESS_DENIED_EXAMPLE),
                                     @ExampleObject(name = "tenantNegado", value = TENANT_ACCESS_DENIED_EXAMPLE)
@@ -423,18 +448,21 @@ public class BeneficiarioController {
                     description = "Beneficiário inexistente ou pertencente a outro tenant",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = BENEFICIARY_NOT_FOUND_EXAMPLE))),
             @ApiResponse(
                     responseCode = "409",
                     description = "Concorrência otimista detectada",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = STALE_RESOURCE_EXAMPLE))),
             @ApiResponse(
                     responseCode = "500",
                     description = "Erro interno",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = INTERNAL_ERROR_EXAMPLE)))
     })
     public void delete(@PathVariable @Positive(message = "ID deve ser positivo") Long id) {

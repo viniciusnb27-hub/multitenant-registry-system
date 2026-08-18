@@ -1,11 +1,13 @@
 package br.com.desafio.multitenant.shared.config;
 
 import br.com.desafio.multitenant.tenant.infrastructure.TenantContext;
+import org.springframework.boot.test.context.TestComponent;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@TestComponent
 class SecurityProbeController {
 
     @GetMapping("/actuator/health")

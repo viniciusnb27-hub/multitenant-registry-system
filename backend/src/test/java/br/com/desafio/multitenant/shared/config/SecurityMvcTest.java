@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -43,7 +44,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -60,10 +63,10 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(controllers = {
         AuthController.class,
-        TenantController.class,
-        SecurityProbeController.class
+        TenantController.class
 })
 @Import({
+        SecurityProbeController.class,
         SecurityConfiguration.class,
         JwtConfiguration.class,
         CorrelationIdFilter.class,
@@ -248,6 +251,86 @@ class SecurityMvcTest {
     }
 
     @Test
+    void shouldRejectEveryMalformedRequiredClaimVariant() throws Exception {
+        Instant now = Instant.now();
+        List<String> malformedTokens = List.of(
+                encode(validClaims(now).subject("outro-usuario").build()),
+                encode(validClaims(now).claim("userId", 0L).build()),
+                encode(validClaims(now).claim("roles", List.of("UNKNOWN_ROLE")).build()),
+                encode(validClaims(now).claim("roles", List.of()).build()),
+                encode(validClaims(now).claim("tenantIds", "unimed-curitiba").build()),
+                encode(JwtClaimsSet.builder()
+                        .subject("osvaldo")
+                        .claim("userId", 2L)
+                        .claim("username", "osvaldo")
+                        .claim("roles", List.of("TENANT_OPERATOR"))
+                        .claim("tenantIds", List.of("unimed-curitiba"))
+                        .expiresAt(now.plusSeconds(3600))
+                        .build()),
+                encode(JwtClaimsSet.builder()
+                        .subject("osvaldo")
+                        .claim("userId", 2L)
+                        .claim("username", "osvaldo")
+                        .claim("roles", List.of("TENANT_OPERATOR"))
+                        .claim("tenantIds", List.of("unimed-curitiba"))
+                        .issuedAt(now)
+                        .build())
+        );
+
+        for (String token : malformedTokens) {
+            mockMvc.perform(get("/api/v1/auth/me")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+        }
+    }
+
+    @Test
+    void shouldAllowConfiguredCorsPreflightWithRequiredHeaders() throws Exception {
+        mockMvc.perform(options("/api/v1/beneficiarios")
+                        .header(HttpHeaders.ORIGIN, "http://localhost:5173")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, HttpMethod.POST.name())
+                        .header(
+                                HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS,
+                                String.join(",",
+                                        HttpHeaders.AUTHORIZATION,
+                                        HttpHeaders.CONTENT_TYPE,
+                                        TenantContextFilter.TENANT_HEADER,
+                                        CorrelationIdFilter.HEADER_NAME)))
+                .andExpect(status().isOk())
+                .andExpect(header().string(
+                        HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN,
+                        "http://localhost:5173"))
+                .andExpect(header().string(
+                        HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS,
+                        org.hamcrest.Matchers.containsString(HttpMethod.POST.name())))
+                .andExpect(header().string(
+                        HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
+                        org.hamcrest.Matchers.containsString(HttpHeaders.AUTHORIZATION)))
+                .andExpect(header().string(
+                        HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
+                        org.hamcrest.Matchers.containsString(HttpHeaders.CONTENT_TYPE)))
+                .andExpect(header().string(
+                        HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
+                        org.hamcrest.Matchers.containsString(TenantContextFilter.TENANT_HEADER)))
+                .andExpect(header().string(
+                        HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
+                        org.hamcrest.Matchers.containsString(CorrelationIdFilter.HEADER_NAME)))
+                .andExpect(header().string(
+                        HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
+                        org.hamcrest.Matchers.containsString(CorrelationIdFilter.HEADER_NAME)));
+    }
+
+    @Test
+    void shouldRejectCorsPreflightFromUnconfiguredOrigin() throws Exception {
+        mockMvc.perform(options("/api/v1/beneficiarios")
+                        .header(HttpHeaders.ORIGIN, "https://malicious.example")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, HttpMethod.POST.name()))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+    }
+
+    @Test
     void shouldKeepHealthAndSwaggerPublic() throws Exception {
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk());
@@ -363,6 +446,36 @@ class SecurityMvcTest {
     }
 
     @Test
+    void shouldReturnSafeProblemWhenTenantLookupFails() throws Exception {
+        var authorizedOperator = jwt()
+                .jwt(token -> token.claim("tenantIds", List.of("unimed-curitiba")))
+                .authorities(() -> "ROLE_TENANT_OPERATOR");
+        when(tenantRepository.findByIdAndAtivoTrue("unimed-curitiba"))
+                .thenThrow(new DataAccessResourceFailureException(
+                        "ORA-01089; SQL select; SECRET_DATABASE_DETAIL"));
+
+        var result = mockMvc.perform(get("/api/v1/beneficiarios")
+                        .with(authorizedOperator)
+                        .header(TenantContextFilter.TENANT_HEADER, "unimed-curitiba")
+                        .header(CorrelationIdFilter.HEADER_NAME, CORRELATION_ID))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(header().string(
+                        CorrelationIdFilter.HEADER_NAME, CORRELATION_ID))
+                .andExpect(jsonPath("$.type").value("urn:problem:internal-error"))
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(jsonPath("$.correlationId").value(CORRELATION_ID))
+                .andReturn();
+
+        assertThat(result.getResponse().getContentAsString())
+                .doesNotContain("ORA-01089", "select", "SECRET_DATABASE_DETAIL");
+        assertThatIllegalStateException()
+                .isThrownBy(TenantContext::getRequiredTenantId)
+                .withMessageContaining("Nenhum tenant");
+    }
+
+    @Test
     void shouldDenyTenantSelectionForUserWithoutTenantClaims() throws Exception {
         var daniela = jwt()
                 .jwt(token -> token.claim("tenantIds", List.of()))
@@ -397,15 +510,18 @@ class SecurityMvcTest {
 
     private String validOperatorToken() {
         Instant now = Instant.now();
-        return encode(JwtClaimsSet.builder()
+        return encode(validClaims(now).build());
+    }
+
+    private JwtClaimsSet.Builder validClaims(Instant now) {
+        return JwtClaimsSet.builder()
                 .subject("osvaldo")
                 .claim("userId", 2L)
                 .claim("username", "osvaldo")
                 .claim("roles", List.of("TENANT_OPERATOR"))
                 .claim("tenantIds", List.of("unimed-curitiba"))
                 .issuedAt(now)
-                .expiresAt(now.plusSeconds(3600))
-                .build());
+                .expiresAt(now.plusSeconds(3600));
     }
 
     private String expiredToken() {

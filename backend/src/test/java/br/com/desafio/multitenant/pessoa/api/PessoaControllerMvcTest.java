@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -254,6 +255,51 @@ class PessoaControllerMvcTest {
     }
 
     @Test
+    void acceptsCreateAndUpdateValuesWhoseNormalizedLengthIsAtTheLimit() throws Exception {
+        String normalizedName = "a".repeat(150);
+        String rawName = "  " + normalizedName + "  ";
+        Pessoa existing = pessoa(1L, "Nome anterior", "10000000108", 0L);
+        when(pessoaRepository.findById(1L)).thenReturn(Optional.of(existing));
+
+        String createJson = """
+                {
+                  "nome":"%s",
+                  "cpf":" 100.000.001-08 ",
+                  "dataNascimento":"1990-01-01",
+                  "email":" pessoa@example.com "
+                }
+                """.formatted(rawName);
+
+        mockMvc.perform(post("/api/v1/pessoas")
+                        .with(admin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nome").value(normalizedName))
+                .andExpect(jsonPath("$.cpf").value("10000000108"))
+                .andExpect(jsonPath("$.email").value("pessoa@example.com"));
+
+        String updateJson = """
+                {
+                  "nome":"%s",
+                  "cpf":" 100.000.001-08 ",
+                  "dataNascimento":"1990-01-01",
+                  "email":" pessoa.atualizada@example.com ",
+                  "version":0
+                }
+                """.formatted(rawName);
+
+        mockMvc.perform(put("/api/v1/pessoas/1")
+                        .with(admin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value(normalizedName))
+                .andExpect(jsonPath("$.cpf").value("10000000108"))
+                .andExpect(jsonPath("$.email").value("pessoa.atualizada@example.com"));
+    }
+
+    @Test
     void authenticatedUserCanFindPessoaByIdWithoutTenantHeader() throws Exception {
         Pessoa pessoa = pessoa(1L, "João da Silva", "10000000108", 0L);
         when(pessoaRepository.findById(1L)).thenReturn(Optional.of(pessoa));
@@ -319,6 +365,41 @@ class PessoaControllerMvcTest {
     }
 
     @Test
+    void validatesPessoaFilterLimitsAfterTrimming() throws Exception {
+        String normalizedName = "a".repeat(150);
+        String rawName = "  " + normalizedName + "  ";
+        when(pessoaRepository.findAllWithFilters(
+                org.mockito.ArgumentMatchers.eq(normalizedName),
+                org.mockito.ArgumentMatchers.eq("10000000108"),
+                any(Pageable.class)))
+                .thenAnswer(invocation -> new PageImpl<>(
+                        List.of(), invocation.getArgument(2), 0));
+
+        mockMvc.perform(get("/api/v1/pessoas")
+                        .with(operator())
+                        .param("nome", rawName)
+                        .param("cpf", " 100.000.001-08 "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20));
+
+        verify(pessoaRepository).findAllWithFilters(
+                org.mockito.ArgumentMatchers.eq(normalizedName),
+                org.mockito.ArgumentMatchers.eq("10000000108"),
+                any(Pageable.class));
+
+        mockMvc.perform(get("/api/v1/pessoas")
+                        .with(operator())
+                        .param("nome", "  " + "a".repeat(151) + "  "))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fieldErrors.nome")
+                        .value("Filtro de nome deve possuir no máximo 150 caracteres"));
+    }
+
+    @Test
     void rejectsInvalidBodyUnknownTenantAndInvalidPaginationAsProblemDetails() throws Exception {
         mockMvc.perform(post("/api/v1/pessoas")
                         .with(admin())
@@ -336,7 +417,22 @@ class PessoaControllerMvcTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.fieldErrors.nome").exists())
                 .andExpect(jsonPath("$.fieldErrors.cpf").exists())
-                .andExpect(jsonPath("$.fieldErrors.dataNascimento").exists())
+                .andExpect(jsonPath("$.fieldErrors.dataNascimento").exists());
+
+        mockMvc.perform(post("/api/v1/pessoas")
+                        .with(admin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome":"João da Silva",
+                                  "cpf":"10000000108",
+                                  "email":"email-invalido"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.fieldErrors.email").exists());
 
         mockMvc.perform(post("/api/v1/pessoas")
@@ -510,6 +606,26 @@ class PessoaControllerMvcTest {
                         org.hamcrest.Matchers.containsString("FK_BENEFICIARIO_PESSOA"))))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString("sensitive SQL"))));
+    }
+
+    @Test
+    void concurrentDeleteReturnsSafeStaleResourceConflict() throws Exception {
+        Pessoa deletable = pessoa(5L, "Pessoa concorrente", "10000000523", 0L);
+        when(pessoaRepository.findById(5L)).thenReturn(Optional.of(deletable));
+        when(beneficiarioRepository.existsByPessoaId(5L)).thenReturn(false);
+        doThrow(new OptimisticLockingFailureException("internal optimistic detail"))
+                .when(pessoaRepository).flush();
+
+        mockMvc.perform(delete("/api/v1/pessoas/5")
+                        .with(admin())
+                        .header(CorrelationIdFilter.HEADER_NAME, "pessoa-delete-stale"))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("STALE_RESOURCE"))
+                .andExpect(jsonPath("$.correlationId").value("pessoa-delete-stale"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("internal optimistic detail"))));
     }
 
     @Test

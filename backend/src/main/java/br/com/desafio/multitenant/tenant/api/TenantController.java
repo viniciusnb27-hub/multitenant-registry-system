@@ -1,9 +1,11 @@
 package br.com.desafio.multitenant.tenant.api;
 
 import br.com.desafio.multitenant.tenant.application.TenantQueryService;
+import br.com.desafio.multitenant.shared.error.ApiProblemDetail;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -33,13 +35,22 @@ public class TenantController {
                     description = "Token ausente, inválido ou expirado",
                     content = @Content(
                             mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = """
-                                    {"type":"urn:problem:authentication-required","title":"Autenticação necessária","status":401,"detail":"É necessário informar um token válido.","code":"AUTHENTICATION_REQUIRED"}
+                                    {"type":"urn:problem:authentication-required","title":"Autenticação necessária","status":401,"detail":"É necessário informar um token válido.","instance":"/api/v1/tenants","code":"AUTHENTICATION_REQUIRED","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
                                     """))),
             @ApiResponse(
                     responseCode = "403",
                     description = "Acesso negado",
-                    content = @Content(mediaType = "application/problem+json"))
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblemDetail.class))),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Erro interno sem exposição de detalhes",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblemDetail.class)))
     })
     public TenantsResponse findAuthorizedTenants(@AuthenticationPrincipal Jwt jwt) {
         var tenants = tenantQueryService.findAuthorizedActiveTenants(jwt)

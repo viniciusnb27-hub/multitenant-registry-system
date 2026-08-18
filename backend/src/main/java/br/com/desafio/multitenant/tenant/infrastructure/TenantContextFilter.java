@@ -1,6 +1,7 @@
 package br.com.desafio.multitenant.tenant.infrastructure;
 
 import br.com.desafio.multitenant.shared.error.ProblemResponseWriter;
+import br.com.desafio.multitenant.shared.web.CorrelationIdFilter;
 import br.com.desafio.multitenant.tenant.application.TenantQueryService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -19,9 +20,15 @@ import java.util.Collection;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.dao.DataAccessException;
 
 @Component
 public class TenantContextFilter extends OncePerRequestFilter {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(TenantContextFilter.class);
 
     public static final String TENANT_HEADER = "X-Tenant-ID";
 
@@ -81,7 +88,15 @@ public class TenantContextFilter extends OncePerRequestFilter {
                 return;
             }
 
-            if (tenantRepository.findByIdAndAtivoTrue(tenantId).isEmpty()) {
+            boolean activeTenant;
+            try {
+                activeTenant = tenantRepository.findByIdAndAtivoTrue(tenantId).isPresent();
+            } catch (DataAccessException exception) {
+                writeInternalError(request, response, exception);
+                return;
+            }
+
+            if (!activeTenant) {
                 writeTenantAccessDenied(request, response);
                 return;
             }
@@ -151,6 +166,26 @@ public class TenantContextFilter extends OncePerRequestFilter {
                 "Acesso ao tenant negado",
                 "O usuário não possui acesso ao tenant selecionado.",
                 "TENANT_ACCESS_DENIED"
+        );
+    }
+
+    private void writeInternalError(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            DataAccessException exception
+    ) throws IOException {
+        LOGGER.error(
+                "Falha ao validar o tenant ativo. correlationId={}, exceptionType={}",
+                MDC.get(CorrelationIdFilter.MDC_KEY),
+                exception.getClass().getName());
+        problemResponseWriter.write(
+                request,
+                response,
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "urn:problem:internal-error",
+                "Erro interno",
+                "Ocorreu um erro inesperado. Tente novamente mais tarde.",
+                "INTERNAL_ERROR"
         );
     }
 }

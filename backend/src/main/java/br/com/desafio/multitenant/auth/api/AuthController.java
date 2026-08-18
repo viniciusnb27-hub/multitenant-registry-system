@@ -1,9 +1,11 @@
 package br.com.desafio.multitenant.auth.api;
 
 import br.com.desafio.multitenant.auth.application.AuthenticationService;
+import br.com.desafio.multitenant.shared.error.ApiProblemDetail;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -36,17 +38,25 @@ public class AuthController {
                     description = "Requisição inválida",
                     content = @Content(
                             mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = """
-                                    {"type":"urn:problem:validation-error","title":"Dados inválidos","status":400,"code":"VALIDATION_ERROR"}
+                                    {"type":"urn:problem:validation-error","title":"Dados inválidos","status":400,"detail":"A requisição contém campos inválidos.","instance":"/api/v1/auth/login","code":"VALIDATION_ERROR","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123","fieldErrors":{"username":"Username é obrigatório"}}
                                     """))),
             @ApiResponse(
                     responseCode = "401",
                     description = "Credenciais inválidas",
                     content = @Content(
                             mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = """
-                                    {"type":"urn:problem:invalid-credentials","title":"Credenciais inválidas","status":401,"detail":"Usuário ou senha inválidos.","code":"INVALID_CREDENTIALS"}
-                                    """)))
+                                    {"type":"urn:problem:invalid-credentials","title":"Credenciais inválidas","status":401,"detail":"Usuário ou senha inválidos.","instance":"/api/v1/auth/login","code":"INVALID_CREDENTIALS","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
+                                    """))),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Erro interno sem exposição de detalhes",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblemDetail.class)))
     })
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(LoginResponse.from(
@@ -63,10 +73,22 @@ public class AuthController {
                     description = "Token ausente, inválido ou expirado",
                     content = @Content(
                             mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblemDetail.class),
                             examples = @ExampleObject(value = """
-                                    {"type":"urn:problem:authentication-required","title":"Autenticação necessária","status":401,"detail":"É necessário informar um token válido.","code":"AUTHENTICATION_REQUIRED"}
+                                    {"type":"urn:problem:authentication-required","title":"Autenticação necessária","status":401,"detail":"É necessário informar um token válido.","instance":"/api/v1/auth/me","code":"AUTHENTICATION_REQUIRED","timestamp":"2026-08-18T12:00:00Z","correlationId":"abc-123"}
                                     """))),
-            @ApiResponse(responseCode = "403", description = "Acesso negado")
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Acesso negado",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblemDetail.class))),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Erro interno sem exposição de detalhes",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblemDetail.class)))
     })
     public ResponseEntity<MeResponse> me(@AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(MeResponse.from(authenticationService.getCurrentUser(jwt)));

@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -255,6 +256,21 @@ public class GlobalExceptionHandler {
                 "Acesso negado",
                 "O usuário autenticado não possui permissão para esta operação.",
                 "ACCESS_DENIED"
+        ));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ProblemDetail> handleDataIntegrityViolation(
+            DataIntegrityViolationException exception,
+            HttpServletRequest request
+    ) {
+        return response(problemDetailsFactory.create(
+                request,
+                HttpStatus.CONFLICT,
+                "urn:problem:data-integrity-violation",
+                "Conflito de integridade",
+                "A operação não pôde ser concluída devido a um conflito de integridade dos dados.",
+                "DATA_INTEGRITY_VIOLATION"
         ));
     }
 

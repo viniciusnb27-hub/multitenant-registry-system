@@ -4,6 +4,7 @@ import br.com.desafio.multitenant.auth.application.AuthenticationService;
 import br.com.desafio.multitenant.beneficiario.domain.Beneficiario;
 import br.com.desafio.multitenant.beneficiario.domain.StatusBeneficiario;
 import br.com.desafio.multitenant.beneficiario.domain.TipoBeneficiario;
+import br.com.desafio.multitenant.beneficiario.infrastructure.BeneficiarioRepository;
 import br.com.desafio.multitenant.pessoa.domain.Pessoa;
 import br.com.desafio.multitenant.shared.web.CorrelationIdFilter;
 import br.com.desafio.multitenant.tenant.infrastructure.TenantContextFilter;
@@ -25,6 +26,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -52,6 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -98,6 +101,9 @@ class BeneficiarioIntegrationIT extends OracleIntegrationTestSupport {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private BeneficiarioRepository beneficiarioRepository;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -498,6 +504,58 @@ class BeneficiarioIntegrationIT extends OracleIntegrationTestSupport {
                 .andExpect(jsonPath("$.version").value(initialVersion + 1))
                 .andExpect(jsonPath("$.tipo").value("DEPENDENTE"))
                 .andExpect(jsonPath("$.status").value("INATIVO"));
+    }
+
+    @Test
+    void jpaOptimisticLockProtectsBeneficiarioAcrossIndependentTransactions() {
+        Long pessoaId = personIdByCpf("10000001929");
+        String matricula = FIXTURE_PREFIX + "JPA-VERSION";
+        Long beneficiarioId = inRequiresNewTransaction(() ->
+                persistBeneficiario(pessoaId, CURITIBA, matricula));
+
+        Beneficiario stale = inRequiresNewTransaction(() -> beneficiarioRepository
+                .findByIdAndTenantId(beneficiarioId, CURITIBA)
+                .orElseThrow());
+        Long initialVersion = stale.getVersion();
+        var createdAt = stale.getCreatedAt();
+        var initialUpdatedAt = stale.getUpdatedAt();
+        assertNotNull(createdAt);
+        assertNotNull(initialUpdatedAt);
+
+        runInRequiresNewTransaction(() -> {
+            Beneficiario winner = beneficiarioRepository
+                    .findByIdAndTenantId(beneficiarioId, CURITIBA)
+                    .orElseThrow();
+            winner.update(
+                    winner.getPessoa(),
+                    matricula,
+                    TipoBeneficiario.DEPENDENTE,
+                    StatusBeneficiario.INATIVO,
+                    ADHESION_DATE);
+            beneficiarioRepository.saveAndFlush(winner);
+        });
+
+        stale.update(
+                stale.getPessoa(),
+                matricula,
+                TipoBeneficiario.TITULAR,
+                StatusBeneficiario.ATIVO,
+                ADHESION_DATE.plusDays(1));
+
+        assertThrows(
+                ObjectOptimisticLockingFailureException.class,
+                () -> inRequiresNewTransaction(() ->
+                        beneficiarioRepository.saveAndFlush(stale)));
+
+        Beneficiario persisted = inRequiresNewTransaction(() -> beneficiarioRepository
+                .findByIdAndTenantId(beneficiarioId, CURITIBA)
+                .orElseThrow());
+        assertEquals(TipoBeneficiario.DEPENDENTE, persisted.getTipo());
+        assertEquals(StatusBeneficiario.INATIVO, persisted.getStatus());
+        assertEquals(ADHESION_DATE, persisted.getDataAdesao());
+        assertEquals(initialVersion + 1, persisted.getVersion());
+        assertEquals(createdAt, persisted.getCreatedAt());
+        assertTrue(persisted.getUpdatedAt().isAfter(initialUpdatedAt));
     }
 
     private CreatedBeneficiario createBeneficiario(

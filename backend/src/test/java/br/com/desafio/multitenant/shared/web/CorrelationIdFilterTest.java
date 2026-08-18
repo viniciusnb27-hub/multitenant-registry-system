@@ -77,6 +77,34 @@ class CorrelationIdFilterTest {
     }
 
     @Test
+    void generatesUuidWhenSuppliedCorrelationIdContainsUnsafeCharacters() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader(CorrelationIdFilter.HEADER_NAME, "unsafe value/with spaces");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(request, response, mock(FilterChain.class));
+
+        assertDoesNotThrow(() -> UUID.fromString(response.getHeader(CorrelationIdFilter.HEADER_NAME)));
+        assertEquals(
+                response.getHeader(CorrelationIdFilter.HEADER_NAME),
+                request.getAttribute(CorrelationIdFilter.REQUEST_ATTRIBUTE));
+    }
+
+    @Test
+    void generatesUuidWhenSuppliedCorrelationIdExceedsMaximumLength() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader(CorrelationIdFilter.HEADER_NAME, "a".repeat(129));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(request, response, mock(FilterChain.class));
+
+        assertDoesNotThrow(() -> UUID.fromString(response.getHeader(CorrelationIdFilter.HEADER_NAME)));
+        assertEquals(
+                response.getHeader(CorrelationIdFilter.HEADER_NAME),
+                request.getAttribute(CorrelationIdFilter.REQUEST_ATTRIBUTE));
+    }
+
+    @Test
     void clearsMdcWhenFilterChainFails() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();

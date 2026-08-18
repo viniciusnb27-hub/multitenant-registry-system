@@ -6,6 +6,7 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
 
 final class RequiredJwtClaimsValidator implements OAuth2TokenValidator<Jwt> {
 
@@ -31,7 +32,9 @@ final class RequiredJwtClaimsValidator implements OAuth2TokenValidator<Jwt> {
                 && jwt.getSubject().equals(usernameValue)
                 && isStringCollection(roles, true, true)
                 && isStringCollection(tenantIds, false, false)
+                && jwt.getClaims().containsKey(JwtClaimNames.IAT)
                 && jwt.getIssuedAt() != null
+                && jwt.getClaims().containsKey(JwtClaimNames.EXP)
                 && jwt.getExpiresAt() != null;
 
         return valid
