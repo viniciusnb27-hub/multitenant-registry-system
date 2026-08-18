@@ -9,5 +9,7 @@ import java.util.Optional;
 public interface AppUserRepository extends Repository<AppUser, Long> {
 
     @EntityGraph(attributePaths = {"roles", "tenants"})
-    Optional<AppUser> findByUsernameAndAtivoTrue(String username);
+    Optional<AppUser> findByUsernameIgnoreCaseAndAtivoTrue(String username);
+
+    Optional<AppUser> findById(Long id);
 }
