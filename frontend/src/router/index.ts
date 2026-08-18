@@ -7,6 +7,7 @@ declare module 'vue-router' {
   interface RouteMeta {
     guestOnly?: boolean
     requiresAuth?: boolean
+    requiresGlobalAdmin?: boolean
     requiresTenantOperator?: boolean
     requiresActiveTenant?: boolean
   }
@@ -35,9 +36,39 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/PessoasView.vue'),
       },
       {
+        path: 'pessoas/nova',
+        name: 'pessoa-nova',
+        component: () => import('@/views/PessoaFormView.vue'),
+        meta: { requiresGlobalAdmin: true },
+      },
+      {
+        path: 'pessoas/:id/editar',
+        name: 'pessoa-editar',
+        component: () => import('@/views/PessoaFormView.vue'),
+        meta: { requiresGlobalAdmin: true },
+      },
+      {
         path: 'beneficiarios',
         name: 'beneficiarios',
         component: () => import('@/views/BeneficiariosView.vue'),
+        meta: {
+          requiresTenantOperator: true,
+          requiresActiveTenant: true,
+        },
+      },
+      {
+        path: 'beneficiarios/novo',
+        name: 'beneficiario-novo',
+        component: () => import('@/views/BeneficiarioFormView.vue'),
+        meta: {
+          requiresTenantOperator: true,
+          requiresActiveTenant: true,
+        },
+      },
+      {
+        path: 'beneficiarios/:id/editar',
+        name: 'beneficiario-editar',
+        component: () => import('@/views/BeneficiarioFormView.vue'),
         meta: {
           requiresTenantOperator: true,
           requiresActiveTenant: true,
@@ -79,6 +110,10 @@ export function createAppRouter(
 
     if (to.meta.requiresAuth && !authStore.isAuthenticated) {
       return { name: 'login' }
+    }
+
+    if (to.meta.requiresGlobalAdmin && !authStore.isGlobalAdmin) {
+      return { name: 'pessoas' }
     }
 
     if (to.meta.requiresTenantOperator && !authStore.isTenantOperator) {

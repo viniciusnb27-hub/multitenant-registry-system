@@ -83,6 +83,25 @@ describe('router guards', () => {
     expect(router.currentRoute.value.name).toBe('home')
   })
 
+  it('allows only GLOBAL_ADMIN to open Pessoa write routes', async () => {
+    const authStore = useAuthStore()
+    authStore.$patch({
+      accessToken: 'token',
+      user: { ...fabricio, roles: [...fabricio.roles], tenants: [...fabricio.tenants] },
+      isInitialized: true,
+    })
+    const router = createAppRouter(createMemoryHistory())
+
+    await navigate(router, '/pessoas/nova')
+    expect(router.currentRoute.value.name).toBe('pessoas')
+
+    authStore.$patch({
+      user: { ...daniela, roles: [...daniela.roles], tenants: [...daniela.tenants] },
+    })
+    await navigate(router, '/pessoas/1/editar')
+    expect(router.currentRoute.value.name).toBe('pessoa-editar')
+  })
+
   it('allows Fabrício to access Beneficiários with his active tenant', async () => {
     const authStore = useAuthStore()
     const tenantStore = useTenantStore()
@@ -90,9 +109,28 @@ describe('router guards', () => {
     tenantStore.$patch({ tenants: [curitiba], activeTenantId: curitiba.id })
     const router = createAppRouter(createMemoryHistory())
 
+    expect(authStore.isTenantOperator).toBe(true)
+    expect(tenantStore.hasActiveTenant).toBe(true)
+
     await navigate(router, '/beneficiarios')
 
     expect(router.currentRoute.value.name).toBe('beneficiarios')
+  })
+
+  it('protects every Beneficiário form route with role and active tenant', async () => {
+    const authStore = useAuthStore()
+    const tenantStore = useTenantStore()
+    authStore.$patch({ accessToken: 'token', user: fabricio, isInitialized: true })
+    const router = createAppRouter(createMemoryHistory())
+
+    await navigate(router, '/beneficiarios/novo')
+    expect(router.currentRoute.value.name).toBe('home')
+
+    tenantStore.$patch({ tenants: [curitiba], activeTenantId: curitiba.id })
+    expect(authStore.isTenantOperator).toBe(true)
+    expect(tenantStore.hasActiveTenant).toBe(true)
+    await navigate(router, '/beneficiarios/42/editar')
+    expect(router.currentRoute.value.name).toBe('beneficiario-editar')
   })
 
   it('restores Osvaldo and his selected tenant before opening Beneficiários', async () => {
