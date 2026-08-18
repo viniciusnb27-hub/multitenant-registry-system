@@ -4,10 +4,8 @@ import br.com.desafio.multitenant.beneficiario.application.BeneficiarioCreateCom
 import br.com.desafio.multitenant.beneficiario.application.BeneficiarioSearchCriteria;
 import br.com.desafio.multitenant.beneficiario.application.BeneficiarioService;
 import br.com.desafio.multitenant.beneficiario.application.BeneficiarioUpdateCommand;
-import br.com.desafio.multitenant.tenant.infrastructure.TenantContextFilter;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.models.media.Schema;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -65,7 +63,7 @@ class BeneficiarioApiContractTest {
     }
 
     @Test
-    void controllerDocumentsTenantOnlyAsRequiredHeaderAndDependsOnlyOnService() {
+    void controllerLeavesTenantSelectionToFilterAndDependsOnlyOnService() {
         Set<Class<?>> instanceFieldTypes = Arrays.stream(
                         BeneficiarioController.class.getDeclaredFields())
                 .filter(field -> !Modifier.isStatic(field.getModifiers()))
@@ -84,11 +82,7 @@ class BeneficiarioApiContractTest {
 
             Operation operation = endpoint.getAnnotation(Operation.class);
             assertThat(operation).isNotNull();
-            assertThat(operation.parameters()).anySatisfy(parameter -> {
-                assertThat(parameter.name()).isEqualTo(TenantContextFilter.TENANT_HEADER);
-                assertThat(parameter.in()).isEqualTo(ParameterIn.HEADER);
-                assertThat(parameter.required()).isTrue();
-            });
+            assertThat(operation.parameters()).isEmpty();
         }
     }
 

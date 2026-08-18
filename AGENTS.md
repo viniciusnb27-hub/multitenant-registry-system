@@ -15,7 +15,7 @@ docs/IMPLEMENTATION_SPEC.md é a fonte de verdade funcional e arquitetural. Se h
 
 ## Stack fechada
 
-- Monorepo organizado em backend/, frontend/ e db/; frontend/ e db/ serão criados nas fases próprias.
+- Monorepo organizado em backend/ e frontend/; as migrations ficam no backend e a infraestrutura Oracle no compose.yaml da raiz.
 - Backend em backend/, com Java 17, Spring Boot 4.1.0 e Maven Wrapper.
 - Banco Oracle Database Free.
 - Schema criado e evoluído exclusivamente pelo Flyway.

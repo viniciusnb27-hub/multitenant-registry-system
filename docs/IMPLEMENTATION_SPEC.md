@@ -2,7 +2,7 @@
 
 ## 1. Objetivo e contexto
 
-Construir uma aplicação full stack que demonstre autenticação, autorização e isolamento lógico entre tenants em um banco Oracle compartilhado. O repositório é organizado como monorepo: o backend Maven fica em backend/, o frontend será criado em frontend/ e a infraestrutura específica de banco ficará em db/ quando essa fase for iniciada.
+Construir uma aplicação full stack que demonstre autenticação, autorização e isolamento lógico entre tenants em um banco Oracle compartilhado. O repositório está organizado como monorepo: o backend Maven fica em backend/, o frontend Vue em frontend/, as migrations em backend/src/main/resources/db/migration e a orquestração do banco no compose.yaml da raiz.
 
 Condições fixas:
 
@@ -33,7 +33,7 @@ Condições fixas:
 | Erros | ProblemDetail, application/problem+json e erros de campo |
 | Testes | JUnit, Mockito, Spring MVC e Testcontainers com Oracle Free |
 | Entrega | Oracle, backend e frontend iniciados por docker compose up --build |
-| Estrutura | Monorepo com backend em backend/, frontend em frontend/ e infraestrutura de banco em db/ |
+| Estrutura | Monorepo com backend em backend/, frontend em frontend/, migrations no backend e infraestrutura Oracle no compose.yaml |
 
 ## 3. Invariantes
 
@@ -908,13 +908,13 @@ Criar ADRs:
 docs/adr/
 ├── 001-multitenancy-discriminator-column.md
 ├── 002-tenant-selection-header-and-jwt.md
-└── 003-oracle-and-flyway.md
+└── 003-oracle-flyway-and-schema-management.md
 ~~~
 
 Criar também:
 
 - docs/DEMO.md.
-- requests.http.
+- docs/requests.http.
 
 docs/DEMO.md deve fornecer um roteiro de cinco minutos:
 
@@ -934,11 +934,13 @@ docs/DEMO.md deve fornecer um roteiro de cinco minutos:
 Criar .github/workflows/ci.yml para executar:
 
 - Testes unitários do backend.
+- Testes de integração Oracle em job separado, com timeout explícito.
 - Lint do frontend.
 - Testes unitários do frontend.
 - Build do frontend.
+- Validação de docker compose config.
 
-Os testes completos com Oracle permanecem no perfil de integração e são documentados, evitando tornar todo commit excessivamente lento.
+Os testes completos com Oracle permanecem no perfil Maven integration e rodam em job separado para manter visíveis seu custo e seu tempo de inicialização.
 
 ## 18. Definition of Done
 

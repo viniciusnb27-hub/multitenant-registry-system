@@ -1,0 +1,70 @@
+# Exemplos para o IntelliJ HTTP Client.
+# Execute o login e copie o valor de accessToken para a variável token.
+# Nenhum token real é armazenado neste arquivo.
+
+@backendBaseUrl = http://localhost:8080
+@apiBaseUrl = http://localhost:8081/api
+@token =
+@tenantCuritiba = unimed-curitiba
+@tenantFlorianopolis = unimed-florianopolis
+
+### Health do backend
+GET {{backendBaseUrl}}/actuator/health
+Accept: application/json
+
+### Login demonstrativo de Osvaldo
+POST {{apiBaseUrl}}/v1/auth/login
+Content-Type: application/json
+Accept: application/json
+X-Correlation-ID: demo-login-osvaldo
+
+{
+  "username": "osvaldo",
+  "password": "Osvaldo@123"
+}
+
+### Usuário autenticado
+GET {{apiBaseUrl}}/v1/auth/me
+Authorization: Bearer {{token}}
+Accept: application/json
+X-Correlation-ID: demo-auth-me
+
+### Tenants ativos autorizados pelo JWT
+GET {{apiBaseUrl}}/v1/tenants
+Authorization: Bearer {{token}}
+Accept: application/json
+X-Correlation-ID: demo-tenants
+
+### Pessoas globais — sem X-Tenant-ID
+GET {{apiBaseUrl}}/v1/pessoas?page=0&size=20&nome=joao&sort=nome,asc
+Authorization: Bearer {{token}}
+Accept: application/json
+X-Correlation-ID: demo-pessoas
+
+### Beneficiários de Curitiba
+GET {{apiBaseUrl}}/v1/beneficiarios?page=0&size=20&matricula=ABC-123&sort=nome,asc
+Authorization: Bearer {{token}}
+X-Tenant-ID: {{tenantCuritiba}}
+Accept: application/json
+X-Correlation-ID: demo-beneficiarios-curitiba
+
+### Beneficiários de Florianópolis
+GET {{apiBaseUrl}}/v1/beneficiarios?page=0&size=20&matricula=ABC-123&sort=nome,asc
+Authorization: Bearer {{token}}
+X-Tenant-ID: {{tenantFlorianopolis}}
+Accept: application/json
+X-Correlation-ID: demo-beneficiarios-florianopolis
+
+### Isolamento: ID 22 pertence a Florianópolis e deve parecer inexistente em Curitiba
+GET {{apiBaseUrl}}/v1/beneficiarios/22
+Authorization: Bearer {{token}}
+X-Tenant-ID: {{tenantCuritiba}}
+Accept: application/json, application/problem+json
+X-Correlation-ID: demo-cross-tenant-404
+
+### Leitura permitida do mesmo ID em Florianópolis
+GET {{apiBaseUrl}}/v1/beneficiarios/22
+Authorization: Bearer {{token}}
+X-Tenant-ID: {{tenantFlorianopolis}}
+Accept: application/json
+X-Correlation-ID: demo-beneficiario-florianopolis-22

@@ -6,10 +6,8 @@ import br.com.desafio.multitenant.beneficiario.domain.StatusBeneficiario;
 import br.com.desafio.multitenant.shared.config.OpenApiConfiguration;
 import br.com.desafio.multitenant.shared.error.ApiProblemDetail;
 import br.com.desafio.multitenant.shared.pagination.PageResponse;
-import br.com.desafio.multitenant.tenant.infrastructure.TenantContextFilter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -93,14 +91,7 @@ public class BeneficiarioController {
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(
-            summary = "Cria um Beneficiário no tenant selecionado",
-            parameters = @Parameter(
-                    name = TenantContextFilter.TENANT_HEADER,
-                    in = ParameterIn.HEADER,
-                    required = true,
-                    description = "Tenant ativo autorizado nas claims do JWT",
-                    example = "unimed-curitiba"))
+    @Operation(summary = "Cria um Beneficiário no tenant selecionado")
     @ApiResponses({
             @ApiResponse(
                     responseCode = "201",
@@ -174,14 +165,7 @@ public class BeneficiarioController {
     }
 
     @GetMapping
-    @Operation(
-            summary = "Lista Beneficiários do tenant selecionado",
-            parameters = @Parameter(
-                    name = TenantContextFilter.TENANT_HEADER,
-                    in = ParameterIn.HEADER,
-                    required = true,
-                    description = "Tenant ativo autorizado nas claims do JWT",
-                    example = "unimed-curitiba"))
+    @Operation(summary = "Lista Beneficiários do tenant selecionado")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Página de Beneficiários do tenant"),
             @ApiResponse(
@@ -261,13 +245,7 @@ public class BeneficiarioController {
     @GetMapping("/{id}")
     @Operation(
             summary = "Consulta um Beneficiário do tenant por ID",
-            description = "IDs pertencentes a outro tenant retornam o mesmo 404 de um ID inexistente",
-            parameters = @Parameter(
-                    name = TenantContextFilter.TENANT_HEADER,
-                    in = ParameterIn.HEADER,
-                    required = true,
-                    description = "Tenant ativo autorizado nas claims do JWT",
-                    example = "unimed-curitiba"))
+            description = "IDs pertencentes a outro tenant retornam o mesmo 404 de um ID inexistente")
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
@@ -325,13 +303,7 @@ public class BeneficiarioController {
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
             summary = "Atualiza um Beneficiário do tenant",
-            description = "O tenant é imutável e vem exclusivamente do contexto validado",
-            parameters = @Parameter(
-                    name = TenantContextFilter.TENANT_HEADER,
-                    in = ParameterIn.HEADER,
-                    required = true,
-                    description = "Tenant ativo autorizado nas claims do JWT",
-                    example = "unimed-curitiba"))
+            description = "O tenant é imutável e vem exclusivamente do contexto validado")
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
@@ -406,13 +378,7 @@ public class BeneficiarioController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(
             summary = "Exclui um Beneficiário do tenant",
-            description = "O registro é carregado sempre por ID e tenant selecionado",
-            parameters = @Parameter(
-                    name = TenantContextFilter.TENANT_HEADER,
-                    in = ParameterIn.HEADER,
-                    required = true,
-                    description = "Tenant ativo autorizado nas claims do JWT",
-                    example = "unimed-curitiba"))
+            description = "O registro é carregado sempre por ID e tenant selecionado")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Beneficiário excluído"),
             @ApiResponse(

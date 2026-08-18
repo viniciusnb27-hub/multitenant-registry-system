@@ -4,9 +4,9 @@
 
 Este documento transforma docs/IMPLEMENTATION_SPEC.md em fases executáveis. Ele não autoriza reduzir ou substituir requisitos da especificação. Cada fase deve preservar os invariantes de segurança e terminar com validação proporcional ao risco.
 
-Convenção de caminhos atual: o projeto é um monorepo com o backend em backend/. Salvo quando houver o prefixo explícito da raiz, caminhos de backend como pom.xml, src/, .mvn/ e Dockerfile são relativos a backend/. compose.yaml, AGENTS.md e docs/ permanecem na raiz; frontend/ e db/ serão criados em suas fases próprias.
+Convenção de caminhos atual: o projeto é um monorepo com o backend em backend/ e o frontend em frontend/. Salvo quando houver o prefixo explícito da raiz, caminhos de backend como pom.xml, src/, .mvn/ e Dockerfile são relativos a backend/. compose.yaml, AGENTS.md e docs/ permanecem na raiz; as migrations Oracle ficam no backend, sem diretório db/ separado nesta entrega.
 
-Status desta fase: somente análise e documentação. Nenhum código de produção, migration, frontend ou arquivo Docker foi criado ou alterado.
+Status atual: as Fases 0 a 10 foram concluídas. A implementação funcional, as migrations V1/V2, a documentação, a CI e a validação end-to-end estão fechadas para o checkpoint final.
 
 ## 2. Baseline inspecionado em 17/08/2026, antes da reorganização em monorepo
 
@@ -429,9 +429,9 @@ Arquivos previstos:
 - README.md.
 - docs/adr/001-multitenancy-discriminator-column.md.
 - docs/adr/002-tenant-selection-header-and-jwt.md.
-- docs/adr/003-oracle-and-flyway.md.
+- docs/adr/003-oracle-flyway-and-schema-management.md.
 - docs/DEMO.md.
-- requests.http.
+- docs/requests.http.
 - .github/workflows/ci.yml.
 
 Trabalho:
@@ -439,8 +439,8 @@ Trabalho:
 - Documentar arquitetura, modelo, decisões, execução, testes e limitações.
 - Criar roteiro demonstrativo de cinco minutos.
 - Incluir requisições reproduzíveis.
-- Configurar CI para backend unitário e qualidade/build frontend.
-- Documentar integração Oracle fora do caminho rápido da CI.
+- Configurar CI para backend unitário, integração Oracle em job separado, qualidade/build frontend e validação do Compose.
+- Manter timeout explícito no job Oracle para tornar seu custo operacional previsível.
 
 Critérios de aceitação:
 
@@ -579,13 +579,8 @@ Antes de concluir cada fase:
 7. Atualize documentação apenas quando a implementação real mudar.
 8. Relate comandos executados, resultados e limitações do ambiente.
 
-## 8. Dúvidas bloqueantes atuais
+## 8. Estado atual de validação
 
-Não há dúvida funcional bloqueante: as decisões de arquitetura, domínio, segurança, API, frontend e entrega estão fechadas na especificação.
+Não há dúvida funcional bloqueante: arquitetura, domínio, segurança, APIs, frontend e entrega estão implementados conforme a especificação. O repositório Git usa a branch master e possui remoto configurado.
 
-Há dois bloqueios de ambiente para fases futuras:
-
-- O terminal precisa apontar para JDK 17 antes de validar o backend.
-- O Node local precisa ser atualizado para uma versão LTS compatível antes de validar o frontend fora do Docker.
-
-No início desta fase não havia repositório Git. Git e identidade global estavam configurados na máquina; como o Prompt 0 exige explicitamente git add e git commit, falta inicializar o repositório local. Isso não altera código de produção, mas fará o primeiro commit capturar também o esqueleto existente e deve ser registrado no relatório final.
+O Java padrão da máquina observada ainda aponta para Java 8; as validações locais do backend devem configurar explicitamente o JDK 17. O Node padrão ainda é 16; as validações locais do frontend devem usar Node 22, como definido em frontend/.nvmrc, no Dockerfile e na CI.
