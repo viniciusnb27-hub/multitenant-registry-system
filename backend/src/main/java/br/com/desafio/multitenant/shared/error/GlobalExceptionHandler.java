@@ -1,6 +1,9 @@
 package br.com.desafio.multitenant.shared.error;
 
 import br.com.desafio.multitenant.auth.application.InvalidCredentialsException;
+import br.com.desafio.multitenant.beneficiario.application.BeneficiarioNotFoundException;
+import br.com.desafio.multitenant.beneficiario.application.InvalidBeneficiarioDataException;
+import br.com.desafio.multitenant.beneficiario.application.MatriculaAlreadyExistsException;
 import br.com.desafio.multitenant.pessoa.application.CpfAlreadyExistsException;
 import br.com.desafio.multitenant.pessoa.application.InvalidPessoaDataException;
 import br.com.desafio.multitenant.pessoa.application.PessoaInUseException;
@@ -136,6 +139,17 @@ public class GlobalExceptionHandler {
         ));
     }
 
+    @ExceptionHandler(InvalidBeneficiarioDataException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidBeneficiarioData(
+            InvalidBeneficiarioDataException exception,
+            HttpServletRequest request
+    ) {
+        return response(problemDetailsFactory.createValidationProblem(
+                request,
+                exception.getFieldErrors()
+        ));
+    }
+
     @ExceptionHandler(PessoaNotFoundException.class)
     public ResponseEntity<ProblemDetail> handlePessoaNotFound(
             PessoaNotFoundException exception,
@@ -151,6 +165,21 @@ public class GlobalExceptionHandler {
         ));
     }
 
+    @ExceptionHandler(BeneficiarioNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleBeneficiarioNotFound(
+            BeneficiarioNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return response(problemDetailsFactory.create(
+                request,
+                HttpStatus.NOT_FOUND,
+                "urn:problem:beneficiary-not-found",
+                "Beneficiário não encontrado",
+                exception.getMessage(),
+                "BENEFICIARY_NOT_FOUND"
+        ));
+    }
+
     @ExceptionHandler(CpfAlreadyExistsException.class)
     public ResponseEntity<ProblemDetail> handleCpfAlreadyExists(
             CpfAlreadyExistsException exception,
@@ -163,6 +192,21 @@ public class GlobalExceptionHandler {
                 "CPF já cadastrado",
                 exception.getMessage(),
                 "CPF_ALREADY_EXISTS"
+        ));
+    }
+
+    @ExceptionHandler(MatriculaAlreadyExistsException.class)
+    public ResponseEntity<ProblemDetail> handleMatriculaAlreadyExists(
+            MatriculaAlreadyExistsException exception,
+            HttpServletRequest request
+    ) {
+        return response(problemDetailsFactory.create(
+                request,
+                HttpStatus.CONFLICT,
+                "urn:problem:matricula-already-exists",
+                "Matrícula já cadastrada",
+                exception.getMessage(),
+                "MATRICULA_ALREADY_EXISTS"
         ));
     }
 

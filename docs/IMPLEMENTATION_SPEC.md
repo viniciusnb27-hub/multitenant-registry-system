@@ -399,9 +399,10 @@ Códigos:
 | --- | ---: | --- |
 | Header ausente | 400 | TENANT_REQUIRED |
 | Header inválido | 400 | INVALID_TENANT |
-| Tenant não autorizado | 403 | TENANT_ACCESS_DENIED |
+| Tenant fora das claims do usuário | 403 | TENANT_ACCESS_DENIED |
+| Tenant inexistente ou inativo | 403 | TENANT_ACCESS_DENIED |
 
-INVALID_TENANT também cobre tenant inexistente ou inativo quando a claim estiver desatualizada. Um ID bem-formado que não consta nas claims do usuário retorna TENANT_ACCESS_DENIED.
+INVALID_TENANT cobre exclusivamente valores ausentes das regras de formato. Por decisão atual, um ID bem-formado fora das claims, inexistente ou inativo retorna TENANT_ACCESS_DENIED, sem revelar a existência do tenant.
 
 ## 9. API de Pessoas
 

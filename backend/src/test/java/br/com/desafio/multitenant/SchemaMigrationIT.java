@@ -13,6 +13,9 @@ import jakarta.persistence.PersistenceContext;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfoService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.ResourceLock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,20 +29,13 @@ import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.oracle.OracleContainer;
-import org.testcontainers.utility.DockerImageName;
 
 import java.sql.SQLException;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
@@ -56,33 +52,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class SchemaMigrationIT {
+@Execution(ExecutionMode.SAME_THREAD)
+@ResourceLock("oracle-integration-database")
+class SchemaMigrationIT extends OracleIntegrationTestSupport {
 
     private static final String UNIQUE_CPF_FIXTURE = "52998224725";
     private static final String REFERENCED_CPF_FIXTURE = "16899535009";
     private static final String REFERENCED_MATRICULA_FIXTURE = "IT-FK-DELETE-001";
     private static final String OPTIMISTIC_LOCK_CPF_FIXTURE = "11144477735";
     private static final String HTTP_OPTIMISTIC_LOCK_CPF_FIXTURE = "01234567890";
-
-    private static final DockerImageName ORACLE_IMAGE =
-            DockerImageName.parse("gvenzl/oracle-free:23.26.2-slim");
-
-    @Container
-    static final OracleContainer ORACLE = new OracleContainer(ORACLE_IMAGE)
-            .withUsername("multitenant_it")
-            .withPassword("MultitenantIt123")
-            .withStartupTimeout(Duration.ofMinutes(3));
-
-    @DynamicPropertySource
-    static void configureOracle(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", ORACLE::getJdbcUrl);
-        registry.add("spring.datasource.username", ORACLE::getUsername);
-        registry.add("spring.datasource.password", ORACLE::getPassword);
-    }
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
