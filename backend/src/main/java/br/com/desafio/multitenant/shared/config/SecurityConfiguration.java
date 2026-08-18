@@ -57,6 +57,21 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(OPENAPI_ENDPOINTS).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/pessoas")
+                        .hasRole("GLOBAL_ADMIN")
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/v1/pessoas/**")
+                        .hasRole("GLOBAL_ADMIN")
+                        .requestMatchers(
+                                HttpMethod.DELETE,
+                                "/api/v1/pessoas/**")
+                        .hasRole("GLOBAL_ADMIN")
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/pessoas",
+                                "/api/v1/pessoas/**")
+                        .authenticated()
                         .requestMatchers(
                                 "/api/v1/beneficiarios",
                                 "/api/v1/beneficiarios/**")
